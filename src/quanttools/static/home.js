@@ -11,7 +11,7 @@ document.getElementById("optionForm").addEventListener("submit", function (e) {
 function calculateOptions() {
   // Get form values
   const currentPrice = parseFloat(
-    document.getElementById("currentPrice").value
+    document.getElementById("currentPrice").value,
   );
   const strike_price = parseFloat(document.getElementById("strikePrice").value);
   const volatility =

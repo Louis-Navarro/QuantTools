@@ -1,0 +1,28 @@
+[project]
+name = "quanttools"
+version = "0.1.0"
+description = "A website that agglomerates tools for quant finance. For the moment, only option pricing (Black-Scholes-Merton model) is available"
+readme = "README.md"
+authors = [{ name = "Louis Navarro", email = "azuiops.tv@gmail.com" }]
+requires-python = ">=3.12"
+dependencies = [
+    "blinker==1.9.0",
+    "click==8.2.1",
+    "Flask==3.1.1",
+    "itsdangerous==2.2.0",
+    "Jinja2==3.1.6",
+    "MarkupSafe==3.0.2",
+    "python-dateutil==2.9.0.post0",
+    "six==1.17.0",
+    "Werkzeug==3.1.3",
+]
+
+[project.scripts]
+quanttools = "quanttools:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["black>=26.12.0", "pre-commit>=4.7.0", "ruff>=0.17.8"]
