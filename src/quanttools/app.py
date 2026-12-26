@@ -2,7 +2,7 @@ import math
 from datetime import datetime
 from enum import Enum
 
-# import numpy as np
+import numpy as np
 from flask import Flask, render_template, request
 
 app = Flask(__name__)
@@ -11,8 +11,28 @@ app = Flask(__name__)
 class Asset:
     def __init__(self, price: float, volatility: float, dividend: float = 0):
         self.price = price
-        self.dividend = dividend
-        self.volatility = volatility
+        self._dividend = dividend
+        self._volatility = volatility
+
+    @property
+    def dividend(self) -> float:
+        return self._dividend
+
+    @dividend.setter
+    def dividend(self, value: float):
+        if value < 0:
+            raise ValueError("Dividend yield cannot be negative.")
+        self._dividend = value
+
+    @property
+    def volatility(self) -> float:
+        return self._volatility
+
+    @volatility.setter
+    def volatility(self, value: float):
+        if value <= 0:
+            raise ValueError("Volatility cannot be negative or zero.")
+        self._volatility = value
 
 
 class OptionType(Enum):
@@ -36,22 +56,21 @@ class BlackScholesMertonOption:
         self.type = option_type
 
     @staticmethod
-    def _normal_cdf(x, mu=0.0, sigma=1.0):
+    def _normal_cdf(x, mu=0.0, sigma=1.0) -> float:
         z = (x - mu) / (sigma * math.sqrt(2))
         return 0.5 * (1 + math.erf(z))
 
     @property
-    def d_plus(self):
+    def d_plus(self) -> float:
         k1 = math.log(self.asset.price / self.strike)
         k2 = (self.r_f - self.asset.dividend + self.asset.volatility**2 / 2) * self.tau
-
         return 1 / (self.asset.volatility * math.sqrt(self.tau)) * (k1 + k2)
 
     @property
-    def d_minus(self):
+    def d_minus(self) -> float:
         return self.d_plus - self.asset.volatility * math.sqrt(self.tau)
 
-    def price(self):
+    def price(self) -> float:
         F = self.asset.price * math.exp((self.r_f - self.asset.dividend) * self.tau)
 
         if self.type == OptionType.CALL:
@@ -67,7 +86,7 @@ class BlackScholesMertonOption:
             )
             return put
 
-    def delta(self):
+    def delta(self) -> float:
         prob = math.exp(-self.asset.dividend * self.tau) * self._normal_cdf(self.d_plus)
 
         if self.type == OptionType.CALL:
@@ -75,7 +94,7 @@ class BlackScholesMertonOption:
         else:
             return prob - 1
 
-    def gamma(self):
+    def gamma(self) -> float:
         return (
             math.exp(-self.asset.dividend * self.tau)
             * math.exp(-(self.d_plus**2) / 2)
@@ -87,7 +106,7 @@ class BlackScholesMertonOption:
             )
         )
 
-    def vega(self, vol_point=True):
+    def vega(self, vol_point=True) -> float:
         v = (
             math.exp(-self.asset.dividend * self.tau)
             * self.asset.price
@@ -101,7 +120,7 @@ class BlackScholesMertonOption:
         else:
             return v
 
-    def theta(self, dayed=365):
+    def theta(self, dayed=365) -> float:
         k1 = (
             self.asset.price
             * self.asset.volatility
@@ -124,7 +143,7 @@ class BlackScholesMertonOption:
                 / dayed
             )
 
-    def rho(self, points=100):
+    def rho(self, points=100) -> float:
         prod = self.strike * self.tau * math.exp(-self.r_f * self.tau)
 
         if self.type == OptionType.CALL:
@@ -133,20 +152,22 @@ class BlackScholesMertonOption:
             return -prod * self._normal_cdf(-self.d_minus) / points
 
 
-def date_to_days(date_str):
-    expire_date = datetime.strptime(date_str, "%Y-%m-%d")
+def date_to_days(date: str) -> int:
+    expire_date = datetime.strptime(date, "%Y-%m-%d")
     today = datetime.now()
     days = (expire_date - today).days
     return days
 
 
 @app.route("/")
-def home():
+def home() -> None:
     strike_price = request.args.get("strike_price", type=float, default=100.0)
     current_price = request.args.get("current_price", type=float, default=100.0)
     volatility = request.args.get("volatility", type=float, default=0.2)
     interest_rate = request.args.get("interest_rate", type=float, default=0.05)
-    expire_date = request.args.get("expire_date", type=str, default="2025-01-01")
+    expire_date = request.args.get(
+        "expire_date", type=str, default=datetime.now().strftime("%Y-%m-%d")
+    )
     dividend_yield = request.args.get("dividend_yield", type=float, default=0.02)
 
     option_settings = {
@@ -207,8 +228,9 @@ def home():
         "vol_put_prices": [],
     }
 
-    for vol in range(int(volatility * 100 * 0.5), int(volatility * 100 * 1.5), 1):
-        vol /= 100.0
+    for vol in np.arange(volatility * 0.5, volatility * 1.5, 0.001):
+        if vol <= 0:
+            continue
 
         option_call.asset.volatility = vol
         option_put.asset.volatility = vol
